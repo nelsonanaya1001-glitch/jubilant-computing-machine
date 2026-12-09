@@ -52,6 +52,13 @@ const projects = [
     url: "https://tovexaone.com",
     tags: ["Landing Page", "Conversion", "Lead Generation"],
   },
+  {
+    title: "Socco Group Inc",
+    category: "Landing Page",
+    description: "Single-page site for a Doral wholesale supplier and logistics operator. Lays out the catalogue, explains how ordering works, and brings in pallet-scale enquiries.",
+    url: "https://soccogroupinc.com",
+    tags: ["Landing Page", "Wholesale", "Logistics"],
+  },
 ];
 
 export default function PortfolioPage() {

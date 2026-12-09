@@ -10,6 +10,7 @@ const work: { title: string; cat: string; url: string }[] = [
   { title: "Elevat8 Sourcing", cat: "Landing Page · Sourcing", url: "https://elevat8sourcing.com" },
   { title: "Voltiva Wholesale", cat: "Landing Page · Wholesale", url: "https://voltivawholesale.com" },
   { title: "Tovexa One", cat: "Landing Page", url: "https://tovexaone.com" },
+  { title: "Socco Group Inc", cat: "Landing Page · Wholesale", url: "https://soccogroupinc.com" },
 ];
 
 const services = [
