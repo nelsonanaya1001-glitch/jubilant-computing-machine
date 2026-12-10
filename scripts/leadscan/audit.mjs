@@ -63,6 +63,26 @@ const normUrl = (u) => {
   return /^https?:\/\//i.test(t) ? t : `https://${t}`;
 };
 
+/**
+ * Pull a usable @handle out of the hrefs a site links to. Skips Instagram's
+ * own pages (explore, reels, p/<post>) so a shared post never looks like an
+ * account, and skips handles that are too short to be real.
+ */
+const IG_SKIP = new Set([
+  "explore", "reels", "reel", "p", "tv", "stories", "accounts", "direct",
+  "about", "legal", "developer", "instagram",
+]);
+export function instagramHandle(hrefs) {
+  for (const href of hrefs) {
+    const m = /instagram\.com\/+([A-Za-z0-9_.]+)/i.exec(href);
+    if (!m) continue;
+    const handle = m[1].replace(/\.+$/, "").toLowerCase();
+    if (handle.length < 3 || IG_SKIP.has(handle)) continue;
+    return handle;
+  }
+  return null;
+}
+
 /* ---------------------------------------------------------------- probing */
 
 /** Everything we can learn from one page load. */
@@ -97,8 +117,21 @@ async function probe(browser, url) {
         // Year in the footer, as a staleness hint.
         years: (document.body?.innerText || "").match(/\b(19|20)\d{2}\b/g)?.slice(-6) || [],
         generator: meta('meta[name="generator"]'),
+        // Social links the business published itself. Taking the handle from
+        // their own footer is the only way to be sure the account is theirs —
+        // searching for a name turns up fan pages and lookalikes.
+        socialHrefs: Array.from(document.querySelectorAll("a[href]"))
+          .map((a) => a.getAttribute("href") || "")
+          .filter((h) => /instagram\.com|facebook\.com|tiktok\.com|linkedin\.com/i.test(h))
+          .slice(0, 40),
+        // A tel: or mailto: link is the fastest signal that they take enquiries.
+        tel: document.querySelector('a[href^="tel:"]')?.getAttribute("href")?.slice(4) || null,
+        email: document.querySelector('a[href^="mailto:"]')?.getAttribute("href")?.slice(7) || null,
       };
     });
+
+    facts.instagram = instagramHandle(facts.socialHrefs);
+    delete facts.socialHrefs;
 
     const all = requests.join(" ");
     const tech = {
