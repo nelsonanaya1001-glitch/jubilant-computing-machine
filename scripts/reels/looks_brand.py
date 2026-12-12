@@ -91,7 +91,7 @@ class BrandWhy(Reel):
         dict(key="hook", say="Starting a business is hard enough.", gap=0.25),
         dict(key="p1", say="You shouldn't need a web designer, a logo designer, and an ads agency,", gap=0.12),
         dict(key="p2", say="plus somewhere to pay them all, and someone to call when it breaks.", gap=0.45),
-        dict(key="turn", say="That's why we built Launchboarding.", gap=0.35),
+        dict(key="turn", say="That's why we built Launchboarding.", gap=0.35, beat=1.8),
         dict(key="s1", say="Your website, your brand, and your ads, built by one team.", gap=0.35),
         dict(key="s2", say="One checkout. One portal. One place to ask for help."),
         dict(key="close", say="Launchboarding. Start easier."),
@@ -246,11 +246,12 @@ class BrandOneSpot(Reel):
     NAME = "brand-onespot"
     VOICE = [
         dict(key="hook", say="Everything your business needs, in one spot.", gap=0.35),
-        dict(key="a", say="Pick a website, add a logo, add Meta ads.", gap=0.3),
+        dict(key="a", say="Pick a website, add a logo, add Meta ads.", gap=0.3, beat=1.8),
         dict(key="b", say="Bundle them, and the price drops. This one saves two hundred dollars.", gap=0.3),
-        dict(key="c", say="Pay half to start, and the rest at handover.", gap=0.4),
+        dict(key="c", say="Pay half to start, and the rest at handover.", gap=0.4, beat=1.7),
         dict(key="d", say="Then track your project, and message us, right from your portal.", gap=0.35),
-        dict(key="e", say="Your logo files are yours to keep, and your ad account stays in your name.", gap=0.3),
+        dict(key="e", say="Your logo files are yours to keep, and your ad account stays in your name.", gap=0.3,
+             beat=2.6, after=1.3),
         dict(key="close", say="Everything in one spot. Launchboarding dot com."),
     ]
     LAV, INK, VIOLET, GREEN, MUTE = (238, 233, 255), (28, 20, 64), (124, 58, 237), (22, 140, 74), (110, 100, 140)
@@ -471,7 +472,7 @@ class BrandHow(Reel):
         dict(key="hook", say="Here's how launching with us works.", gap=0.2),
         dict(key="hook2", say="Four steps.", gap=0.4),
         dict(key="s1", say="Step one. Fill out the intake. It takes about ten minutes.", gap=0.45),
-        dict(key="s2", say="Step two. Pick your package, and check out.", gap=0.45),
+        dict(key="s2", say="Step two. Pick your package, and check out.", gap=0.45, beat=1.8),
         dict(key="s3", say="Step three. We design and build it, and you track every step in your portal.", gap=0.45),
         dict(key="s4", say="Step four. You review it, and we launch. Business sites typically take three to five "
                            "business days.", gap=0.4),
@@ -591,12 +592,14 @@ class BrandHow(Reel):
                 y = 40 + j * 122
                 stamp(L, lab, self.M4, 24, self.GREY, 40, y + 22)
                 d.rounded_rectangle([40, y + 36, self.CW - 40, y + 98], radius=14, outline=self.LINE, width=2)
-                n = int(max(0.0, t - (self.field_t + 0.2 + j * 0.9)) * 22)
+                k = self.vo.pace
+                n = int(max(0.0, t - (self.field_t + (0.2 + j * 0.9) / k)) * 22 * k)
                 if n > 0:
                     w = stamp(L, val[:n], self.G5, 32, self.WHITE, 62, y + 78)
                     if n < len(val) and int(t * 3) % 2 == 0:
                         d.rectangle([62 + w + 4, y + 52, 62 + w + 8, y + 84], fill=self.LIME)
-            stamp(L, f"{min(3, sum(1 for j in range(3) if t > self.field_t + 0.2 + j * 0.9)) * 4} / 12 answered",
+            done = sum(1 for j in range(3) if t > self.field_t + (0.2 + j * 0.9) / self.vo.pace)
+            stamp(L, f"{done * 4} / 12 answered",
                   self.M4, 24, self.GREY, self.CW - 40, 426, "right")
         elif i == 1:
             for j, c in enumerate(self.pk):

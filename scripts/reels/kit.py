@@ -504,7 +504,7 @@ class Phone:
 
     def _screen(self, off, vel):
         o = int(round(clamp(off, 0, self.max_off)))
-        L = int(abs(vel) / (3 * FPS))
+        L = min(30, int(abs(vel) / (3 * FPS)))     # capped: fast cuts would smear the page
         if L < 3:
             return self.page.crop((0, o, self.sw, o + self.view_h))
         top, bot = max(0, o - L), min(self.page.height, o + self.view_h + L)
@@ -666,6 +666,12 @@ class Voice:
                 return t + (len(audio) / self.SR) * i / len(it["say"])
         raise KeyError(key)
 
+    pace = 1.0          # how much faster than the spoken timeline (Pace overrides)
+
+    def paced(self, target):
+        """The same beats squeezed into `target` seconds, for a music-only cut."""
+        return Pace(self, target)
+
     def write(self, path):
         import soundfile as sf
         track = np.zeros(int(self.dur * self.SR) + 1, np.float32)
@@ -673,6 +679,49 @@ class Voice:
             i = int(t * self.SR)
             track[i:i + len(audio)] += audio[:len(track) - i]
         sf.write(path, track, self.SR)
+
+
+class Pace:
+    """A Voice's timeline compressed for the silent cut: every line keeps its
+    order and its cues land at the same fraction of the line, but lines run
+    at a common faster rate (never under min_line, or the line's own "beat"
+    for moments that need the screen time), gaps shrink (plus a line's own
+    "after", for captions cued late in their line) and
+    the end card holds for `tail`. Same interface the reels read from Voice."""
+
+    def __init__(self, vo, target, lead=0.25, gap=0.12, tail=1.9, min_line=1.0):
+        items = [it for _, _, it in vo.clips]
+        spoken = [len(a) / vo.SR for _, a, _ in vo.clips]
+
+        def lay(k):
+            at, t = {}, lead
+            for it, d in zip(items, spoken):
+                d2 = max(it.get("beat", min_line), d * k)
+                at[it["key"]] = (t, t + d2)
+                nxt = t + d2 + min(gap, it.get("gap", gap)) + it.get("after", 0.0)
+                if "hold" in it:
+                    nxt = max(nxt, t + max(min_line, it["hold"] * k))
+                t = nxt
+            return at, max(e for _, e in at.values()) + tail
+
+        lo, hi = 0.05, 1.0
+        for _ in range(40):
+            k = (lo + hi) / 2
+            lo, hi = (k, hi) if lay(k)[1] < target else (lo, k)
+        self.at, end = lay(lo)
+        self.items = {it["key"]: it for it in items}
+        self.dur = round(end * FPS) / FPS
+        self.pace = 1 / lo
+
+    def __getitem__(self, key):
+        return self.at[key]
+
+    def cue(self, key, phrase):
+        say = self.items[key]["say"]
+        i = say.lower().find(phrase.lower())
+        assert i >= 0, f"'{phrase}' not in line '{key}'"
+        t0, t1 = self.at[key]
+        return t0 + (t1 - t0) * i / len(say)
 
 
 # ------------------------------------------------------------------ encode

@@ -451,7 +451,7 @@ class FoundersBlueprint(Reel):
     """Founders Distribution -- navy blueprint, mono labels, 3-phone carousel."""
     NAME = "founders"
     VOICE = [
-        dict(key="hook", say="Founders Distribution helps brands sell on Walmart dot com."),
+        dict(key="hook", say="Founders Distribution helps brands sell on Walmart dot com.", beat=3.2),
         dict(key="a", say="That's a complex service, so the site makes it simple.", hold=2.9),
         dict(key="b", say="It's written for the retail partners they're pitching,", hold=2.9),
         dict(key="c", say="with a way to get in touch at every step."),
@@ -512,7 +512,7 @@ class FoundersBlueprint(Reel):
     def frame(self, t):
         vo, fr = self.vo, self.bg.copy()
         a0, close = vo["a"][0], vo["close"][0]
-        type_on(fr, self.prompt, t, 0.05, a0 - 0.35, cps=24, cursor=self.CYAN + (255,))
+        type_on(fr, self.prompt, t, 0.05, a0 - 0.35, cps=24 * vo.pace, cursor=self.CYAN + (255,))
         for L, t0 in zip(self.hook, self.hook_t):
             rise(fr, L, t, t0 - 0.15, a0 - 0.35, stagger=0.06)
         if a0 - 0.5 <= t < close + 0.4:

@@ -4,8 +4,9 @@
 
 SHOTS_DIR holds the full-page phone captures from capture.cjs (and
 investinghouse-desktop.png for the browser shot). With no names, renders
-every reel. Each reel's picture is rendered once; the voiced cut is the same
-video with the voiceover muxed in, loudness-normalised.
+every reel. The voiced cut runs at the pace of the voiceover (muxed in,
+loudness-normalised); the silent cut is the same reel on a compressed
+timeline (kit.Pace), 11-15 s, made to have music laid under it.
 
 The voice is Kokoro (open weights, runs locally -- scripts never leave the
 machine): pip install kokoro-onnx soundfile. With faster-whisper installed,
@@ -28,6 +29,11 @@ import looks_brand
 REELS = {**looks_sites.REELS, **looks_brand.REELS}
 
 
+def silent_target(full):
+    """Music-only cuts run 11-15 s: about half the spoken length."""
+    return min(15.0, max(11.0, full * 0.55))
+
+
 def build(args):
     name, shots, out = args
     try:
@@ -36,12 +42,17 @@ def build(args):
         chk = Checker(name)
         reel = cls(vo, chk, Path(shots))
         chk.verify()
+        pace = vo.paced(silent_target(vo.dur))
+        short = cls(pace, Checker(name), Path(shots))
         silent, voiced, wav = out / f"{name}-silent.mp4", out / f"{name}-voice.mp4", out / f"{name}-vo.wav"
+        full = out / f".{name}-full.mp4"
         covers = [(t, str(out / f"{name}-{suffix}.png")) for t, suffix in reel.covers()]
-        encode(reel.frame, vo.dur, str(silent), covers)
+        encode(reel.frame, vo.dur, str(full), covers)
         vo.write(str(wav))
-        mux_voice(str(silent), str(wav), str(voiced))
-        return name, vo.dur, None
+        mux_voice(str(full), str(wav), str(voiced))
+        full.unlink()
+        encode(short.frame, pace.dur, str(silent))
+        return name, (vo.dur, pace.dur), None
     except Exception:
         return name, 0, traceback.format_exc()
 
@@ -93,7 +104,7 @@ def main():
                 failed = True
                 print(f"FAIL {name}\n{err}", file=sys.stderr)
             else:
-                print(f"ok   {name:<15} {dur:5.1f}s")
+                print(f"ok   {name:<15} voiced {dur[0]:5.1f}s   silent {dur[1]:5.1f}s")
     if not a.no_qa:
         qa(out, names)
     sys.exit(1 if failed else 0)
