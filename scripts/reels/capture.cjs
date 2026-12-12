@@ -1,4 +1,8 @@
-/* Full-length phone captures for the scrolling reels.
+/* Full-length captures for the scrolling reels: a phone shot of every site,
+   plus desktop shots for reels that show a browser window.
+
+     node scripts/reels/capture.cjs OUT_DIR [slug]
+
    Scrolls each page top to bottom first: lazy images only load, and
    reveal-on-scroll sections only become visible, once they've been in view.
    Without this the full-page shot is mostly blank boxes. */
@@ -14,16 +18,21 @@ const SITES = [
   ['voltiva',         'https://voltivawholesale.com'],
   ['tovexa',          'https://tovexaone.com'],
 ];
+// Saved as <slug>-desktop.png at 1440px wide.
+const DESKTOP = [
+  ['investinghouse',  'https://investinghouse.net'],
+];
 const out = process.argv[2];
 const only = process.argv[3];
 
 (async () => {
   const browser = await chromium.launch();
-  for (const [slug, url] of SITES) {
+  const PHONE = { viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+  const DESK = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
+  const jobs = [...SITES.map(([s, u]) => [s, u, s, PHONE]), ...DESKTOP.map(([s, u]) => [s, u, `${s}-desktop`, DESK])];
+  for (const [slug, url, file, opts] of jobs) {
     if (only && slug !== only) continue;
-    const ctx = await browser.newContext({
-      viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
-    });
+    const ctx = await browser.newContext(opts);
     const page = await ctx.newPage();
     try {
       await page.goto(url, { waitUntil: 'networkidle', timeout: 45000 });
@@ -42,11 +51,11 @@ const only = process.argv[3];
           if (getComputedStyle(el).position === 'fixed') el.remove();
         }
       });
-      await page.screenshot({ path: `${out}/${slug}.png`, fullPage: true });
+      await page.screenshot({ path: `${out}/${file}.png`, fullPage: true });
       const h = await page.evaluate(() => document.documentElement.scrollHeight);
-      console.log('ok  ', slug.padEnd(15), `${h}px tall`);
+      console.log('ok  ', file.padEnd(22), `${h}px tall`);
     } catch (e) {
-      console.log('FAIL', slug.padEnd(15), e.message.split('\n')[0].slice(0, 90));
+      console.log('FAIL', file.padEnd(22), e.message.split('\n')[0].slice(0, 90));
     }
     await ctx.close();
   }
