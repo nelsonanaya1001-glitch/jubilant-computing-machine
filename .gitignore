@@ -40,3 +40,7 @@ public/uploads/*
 
 # TypeScript incremental build cache — regenerated on every build
 *.tsbuildinfo
+
+# Python bytecode from the reel scripts
+__pycache__/
+*.pyc
