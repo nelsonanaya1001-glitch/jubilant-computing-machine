@@ -585,7 +585,13 @@ class Track:
 # ------------------------------------------------------------------ voice
 MODEL_DIR = Path(os.environ.get("REELS_TTS_DIR", Path.home() / ".cache" / "launchboarding-reels"))
 HF = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main"
-VOICES = ["am_michael", "am_fenrir"]
+VOICES = ["am_fenrir", "am_eric", "am_michael"]
+# The narrator: a blend of two of Kokoro's American male voices. Fenrir is the
+# liveliest (widest pitch movement); a share of Eric lifts him younger. Measured
+# against the old narrator (Michael at 0.92): ~+3.5 semitones, ~30% more pitch
+# movement, still transcribed word for word.
+NARRATOR = (("am_fenrir", 0.7), ("am_eric", 0.3))
+NARRATOR_SPEED = 1.06
 
 
 def _tts():
@@ -596,11 +602,12 @@ def _tts():
     if not model.exists():
         print("downloading voice model (325 MB)...", file=sys.stderr)
         urllib.request.urlretrieve(f"{HF}/onnx/model.onnx", model)
-    if not voices.exists():
+    if not voices.exists() or not set(VOICES) <= set(np.load(voices).files):
         packs = {}
         for v in VOICES:
             p = MODEL_DIR / f"{v}.bin"
-            urllib.request.urlretrieve(f"{HF}/voices/{v}.bin", p)
+            if not p.exists():
+                urllib.request.urlretrieve(f"{HF}/voices/{v}.bin", p)
             packs[v] = np.fromfile(p, dtype=np.float32).reshape(-1, 1, 256)
         np.savez(voices, **packs)
     return Kokoro(str(model), str(voices))
@@ -619,7 +626,7 @@ class Voice:
     """
     SR = 24000
 
-    def __init__(self, items, voice="am_michael", speed=0.92, lead=0.45, gap=0.3, tail=2.4):
+    def __init__(self, items, voice=NARRATOR, speed=NARRATOR_SPEED, lead=0.45, gap=0.3, tail=2.4):
         global _engine
         cache = MODEL_DIR / "lines"
         cache.mkdir(parents=True, exist_ok=True)
@@ -632,7 +639,9 @@ class Voice:
             else:
                 if _engine is None:
                     _engine = _tts()
-                audio, sr = _engine.create(it["say"], voice=voice, speed=speed, lang="en-us")
+                style = voice if isinstance(voice, str) else \
+                    sum(_engine.get_voice_style(name) * w for name, w in voice)
+                audio, sr = _engine.create(it["say"], voice=style, speed=speed, lang="en-us")
                 audio = self._trim(np.asarray(audio, np.float32))
                 np.save(p, audio)
             d = len(audio) / self.SR
@@ -672,13 +681,17 @@ class Voice:
         """The same beats squeezed into `target` seconds, for a music-only cut."""
         return Pace(self, target)
 
-    def write(self, path):
-        import soundfile as sf
+    def track(self):
+        """The whole voiceover as one mono array at SR."""
         track = np.zeros(int(self.dur * self.SR) + 1, np.float32)
         for t, audio, _ in self.clips:
             i = int(t * self.SR)
             track[i:i + len(audio)] += audio[:len(track) - i]
-        sf.write(path, track, self.SR)
+        return track
+
+    def write(self, path):
+        import soundfile as sf
+        sf.write(path, self.track(), self.SR)
 
 
 class Pace:
@@ -749,11 +762,22 @@ def encode(frame_fn, dur, out_mp4, covers=()):
 
 
 def mux_voice(silent_mp4, wav, out_mp4):
-    """Same picture, voiceover in place of the silent track, loudness-normalised
-    to -14 LUFS (what Instagram and most social players target)."""
+    """Same picture, the soundtrack (voiceover, or voiceover over music, already
+    high-passed) in place of the silent track, loudness-normalised to -14 LUFS
+    (what Instagram and most social players target). Two passes: measure,
+    then one fixed gain -- single-pass loudnorm rides the gain and can swallow
+    the first word while it settles."""
+    import json
+    target = "I=-14:TP=-1.5:LRA=11"
+    probe = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", wav, "-af",
+                            f"loudnorm={target}:print_format=json", "-f", "null", "-"],
+                           capture_output=True, text=True, check=True).stderr
+    m = json.loads(probe[probe.rindex("{"):probe.rindex("}") + 1])
+    second = (f"loudnorm={target}:linear=true:measured_I={m['input_i']}:measured_TP={m['input_tp']}:"
+              f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}")
     subprocess.run([
         "ffmpeg", "-loglevel", "error", "-y", "-i", silent_mp4, "-i", wav,
         "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-        "-af", "highpass=f=70,loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000",
+        "-af", f"{second},aresample=48000",
         "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-shortest", "-movflags", "+faststart", out_mp4,
     ], check=True)

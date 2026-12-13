@@ -4,14 +4,16 @@
 
 SHOTS_DIR holds the full-page phone captures from capture.cjs (and
 investinghouse-desktop.png for the browser shot). With no names, renders
-every reel. The voiced cut runs at the pace of the voiceover (muxed in,
-loudness-normalised); the silent cut is the same reel on a compressed
+every reel. The voiced cut runs at the pace of the voiceover, laid over an
+original music bed (music.py) that ducks under him, loudness-normalised; the
+silent cut is the same reel on a compressed
 timeline (kit.Pace), 11-15 s, made to have music laid under it.
 
 The voice is Kokoro (open weights, runs locally -- scripts never leave the
-machine): pip install kokoro-onnx soundfile. With faster-whisper installed,
-every voiceover is transcribed back and printed next to its script, because
-nobody listening is the only other way to catch a mispronounced name.
+machine): pip install kokoro-onnx soundfile scipy. With faster-whisper
+installed, every voiced cut (voice over music, as posted) is transcribed back
+and printed next to its script, because nobody listening is the only other way
+to catch a mispronounced name or music that buries a word.
 """
 import argparse
 import difflib
@@ -22,8 +24,11 @@ import traceback
 from multiprocessing import Pool
 from pathlib import Path
 
+import soundfile as sf
+
 from kit import Checker, Voice, encode, mux_voice
 import looks_sites
+import music
 import looks_brand
 
 REELS = {**looks_sites.REELS, **looks_brand.REELS}
@@ -49,8 +54,14 @@ def build(args):
         covers = [(t, str(out / f"{name}-{suffix}.png")) for t, suffix in reel.covers()]
         encode(reel.frame, vo.dur, str(full), covers)
         vo.write(str(wav))
-        mux_voice(str(full), str(wav), str(voiced))
+        cfg = dict(music.STYLE_FOR[name])
+        drop = cfg.pop("intro_until", None)
+        track = music.render(cfg.pop("style"), vo.dur, intro_until=vo[drop][0] - 0.2 if drop else None, **cfg)
+        mixed = out / f".{name}-mix.wav"
+        sf.write(str(mixed), music.bed(vo.track(), Voice.SR, track).T, music.SR)
+        mux_voice(str(full), str(mixed), str(voiced))
         full.unlink()
+        mixed.unlink()
         encode(short.frame, pace.dur, str(silent))
         return name, (vo.dur, pace.dur), None
     except Exception:
@@ -70,7 +81,7 @@ def qa(out, names):
         return
     m = WhisperModel("base.en", device="cpu", compute_type="int8")
     for name in names:
-        wav = out / f"{name}-vo.wav"
+        wav = out / f"{name}-voice.mp4"
         if not wav.exists():
             continue
         raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(wav), "-ac", "1", "-ar", "16000",

@@ -636,7 +636,7 @@ class VoltivaIndustrial(Reel):
     VOICE = [
         dict(key="hook", say="Vohl-teeva Wholesale sells electronics and toys by the pallet.", gap=0.2),
         dict(key="hook2", say="Trade accounts only."),
-        dict(key="a", say="So the site filters for serious buyers."),
+        dict(key="a", say="The site filters for serious buyers."),
         dict(key="b", say="They browse the product catalog,"),
         dict(key="c", say="then request the full catalog in one tap."),
         dict(key="close", say="Built for the buyers you want. Launchboarding dot com."),
